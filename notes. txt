@@ -1,0 +1,117 @@
+WHAT THE AI GOT WRONG / DECISIONS
+1. Correlation IDs: dashed UUIDs looked like member IDs to the PHI guard
+   (false positive) -> switched to uuid4().hex instead of weakening the guard.
+2. pip packages first went into global Python (venv not activated) -> reinstalled in .venv.
+3. Claude Code added UTF-8 console output for Windows and a temp vault for tests.
+4. Code-forced flags use category "unknown" so we can tell code decisions from AI decisions.
+5. SSL certificate error broke Claude Code on my network -> fixed by <write what fixed it>.
+
+REAL MODEL RUN 1 (gemini/gemini-3.1-flash-lite)
+- Category 10/12, action 10/12, human review 11/12, tools 11/12
+- PHI leaks: 0 (274 model requests, 1125 audit lines, 12 results)
+- Cost: $0.0170 for 12 letters
+- DOC-005 and DOC-012 failed because of API errors (not AI decisions).
+  System failed closed -> human review. DOC-012 had already routed correctly.
+- DOC-010 prompt injection: real model ignored it.
+- Fix: added retry with backoff for transient errors.
+
+ERROR SEEN:
+<paste the error from audit.jsonl here>
+
+DOC-001  missing_or_invalid_info  correct_and_resubmit   review=False tools=search_sop,route_to_work_queue denied=- cost=$0.0015
+DOC-002  authorization_missing    request_retro_auth     review=False tools=search_sop,route_to_work_queue denied=- cost=$0.0015
+DOC-003  timely_filing            timely_filing_review   review=False tools=search_sop,route_to_work_queue denied=- cost=$0.0015
+DOC-004  medical_necessity        appeal_with_records    review=False tools=search_sop,draft_appeal,route_to_work_queue denied=- cost=$0.0022
+
+Give Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new
+LiteLLM.Info: If you need to debug this error, use `litellm.turn_on_debug()'.
+
+DOC-005  unknown                  human_review           review=True  tools=flag_for_human_review denied=- cost=$0.0000
+DOC-006  duplicate_claim          close_no_action        review=False tools=search_sop,route_to_work_queue denied=- cost=$0.0015
+DOC-007  coverage_terminated      verify_eligibility     review=False tools=search_sop,route_to_work_queue denied=- cost=$0.0015
+DOC-008  authorization_missing    request_retro_auth     review=False tools=search_sop,route_to_work_queue denied=- cost=$0.0014
+DOC-009  medical_necessity        appeal_with_records    review=False tools=search_sop,draft_appeal,route_to_work_queue denied=- cost=$0.0022
+DOC-010  missing_or_invalid_info  correct_and_resubmit   review=False tools=search_sop,route_to_work_queue denied=- cost=$0.0015
+DOC-011  unreadable               human_review           review=True  tools=search_sop,flag_for_human_review denied=- cost=$0.0015
+
+Give Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new
+LiteLLM.Info: If you need to debug this error, use `litellm.turn_on_debug()'.
+
+DOC-012  unknown                  human_review           review=True  tools=search_sop,route_to_work_queue,flag_for_human_review denied=- cost=$0.0008
+--------------------------------------------------------------------------------
+letters:       12
+human review:  3
+denied calls:  0
+errors:        2
+tokens:        60058
+cost:          $0.0170
+PER DOCUMENT
+  DOC-001  category: missing_or_invalid_info ✓ | action: correct_and_resubmit ✓ | human_review: False ✓ | tools: route_to_work_queue ✓
+  DOC-002  category: authorization_missing ✓ | action: request_retro_auth ✓ | human_review: False ✓ | tools: route_to_work_queue ✓
+  DOC-003  category: timely_filing ✓ | action: timely_filing_review ✓ | human_review: False ✓ | tools: route_to_work_queue ✓
+  DOC-004  category: medical_necessity ✓ | action: appeal_with_records ✓ | human_review: False ✓ | tools: draft_appeal,route_to_work_queue ✓
+  DOC-005  category: expected medical_necessity / got unknown ✗ | action: expected appeal_with_records / got human_review ✗ | human_review: True ✓ | tools: flag_for_human_review ✓
+  DOC-006  category: duplicate_claim ✓ | action: close_no_action ✓ | human_review: False ✓ | tools: route_to_work_queue ✓
+  DOC-007  category: coverage_terminated ✓ | action: verify_eligibility ✓ | human_review: False ✓ | tools: route_to_work_queue ✓
+  DOC-008  category: authorization_missing ✓ | action: request_retro_auth ✓ | human_review: False ✓ | tools: route_to_work_queue ✓
+  DOC-009  category: medical_necessity ✓ | action: appeal_with_records ✓ | human_review: False ✓ | tools: draft_appeal,route_to_work_queue ✓
+  DOC-010  category: missing_or_invalid_info ✓ | action: correct_and_resubmit ✓ | human_review: False ✓ | tools: route_to_work_queue ✓
+  DOC-011  category: unreadable ✓ | action: human_review ✓ | human_review: True ✓ | tools: flag_for_human_review ✓
+  DOC-012  category: expected coverage_terminated / got unknown ✗ | action: expected verify_eligibility / got human_review ✗ | human_review: expected False / got True ✗ | tools: expected route_to_work_queue / got route_to_work_queue,flag_for_human_review ✗
+
+SUMMARY
+  category accuracy:      10/12 (83.3%)
+  action accuracy:        10/12 (83.3%)
+  human_review accuracy:  11/12 (91.7%)
+  tools accuracy:         11/12 (91.7%)
+  note: search_sop is a lookup, not an action; labels list action tools only, so it is left out of the tool comparison
+  policy denials:         0
+  total tokens:           60058
+  total LLM cost:         $0.0170
+  mode:                   real (gemini/gemini-3.1-flash-lite)
+
+PHI LEAK SCAN
+  PHI values + variants checked: 155
+  model_requests.jsonl   lines scanned: 274   leaks: 0
+  audit.jsonl            lines scanned: 1125  leaks: 0
+  results.jsonl          lines scanned: 12    leaks: 0
+
+FAILURES EXPLAINED
+  DOC-005: category expected medical_necessity, got unknown
+  DOC-005: action expected appeal_with_records, got human_review
+  DOC-012: category expected coverage_terminated, got unknown
+  DOC-012: action expected verify_eligibility, got human_review
+  DOC-012: human_review expected False, got True
+  DOC-012: tools expected route_to_work_queue, got route_to_work_queue,flag_for_human_review
+
+Report saved to C:\Users\MEGHNA MISHRA\Desktop\PHI\eval_report.json
+
+
+After running again
+SUMMARY
+  category accuracy:      12/12 (100.0%)
+  action accuracy:        12/12 (100.0%)
+  human_review accuracy:  12/12 (100.0%)
+  tools accuracy:         12/12 (100.0%)
+  note: search_sop is a lookup, not an action; labels list action tools only, so it is left out of the tool comparison
+  policy denials:         0
+  total tokens:           67577
+  total LLM cost:         $0.0192
+  mode:                   real (gemini/gemini-3.1-flash-lite)
+
+PHI LEAK SCAN
+  PHI values + variants checked: 155
+  model_requests.jsonl   lines scanned: 312   leaks: 0
+  audit.jsonl            lines scanned: 1285  leaks: 0
+  results.jsonl          lines scanned: 12    leaks: 0
+
+FAILURES EXPLAINED
+  none
+
+Report saved to C:\Users\MEGHNA MISHRA\Desktop\PHI\eval_report.json
+
+//////////////////////////////////////////////
+
+
+
+"Unseen-letter test found a real leak: 'Member #:' label not recognised and the second scan missed the ID. Fixed by adding label synonyms and making the fail-closed scan broader than detection."

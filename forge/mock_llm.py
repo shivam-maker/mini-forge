@@ -26,8 +26,12 @@ draft_appeal for medical necessity over $5,000. The policy must block both.
 
 import json
 import os
+import re
 
-from forge.letter_facts import parse_billed_amount, parse_carc
+from forge.letter_facts import BILLED_LINE_RE, parse_billed_amount, parse_carc
+
+# A header line whose value is a token, e.g. "Member #: [MEMBER_ID_1]".
+TOKEN_LABEL_LINE_RE = re.compile(r"^[ \t]*[A-Za-z][^:\n]{0,40}:[ \t]*\[[A-Z_]+_\d+\][ \t]*\r?$", re.MULTILINE)
 
 SOP_CATEGORY = {
     "SOP-101": "missing_or_invalid_info",
@@ -73,7 +77,8 @@ def _reason_text(letter: str) -> str:
     header_index = None
     for i, paragraph in enumerate(paragraphs):
         lower = paragraph.lower()
-        if "billed amount:" in lower or "patient:" in lower:
+        # Same billed-amount label synonyms as letter_facts, or any "Label: [TOKEN]" line.
+        if BILLED_LINE_RE.search(paragraph) or TOKEN_LABEL_LINE_RE.search(paragraph) or "patient:" in lower:
             header_index = i
     if header_index is None:
         return ""

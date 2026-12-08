@@ -4,24 +4,24 @@
   "unlabeled_results": [],
   "accuracy": {
     "category": {
-      "correct": 12,
+      "correct": 11,
       "total": 12,
-      "percent": 100.0
+      "percent": 91.7
     },
     "action": {
-      "correct": 12,
+      "correct": 11,
       "total": 12,
-      "percent": 100.0
+      "percent": 91.7
     },
     "human_review": {
-      "correct": 12,
+      "correct": 11,
       "total": 12,
-      "percent": 100.0
+      "percent": 91.7
     },
     "tools": {
-      "correct": 12,
+      "correct": 11,
       "total": 12,
-      "percent": 100.0
+      "percent": 91.7
     }
   },
   "tool_comparison_note": "search_sop is a lookup, not an action; labels list action tools only, so it is left out of the tool comparison",
@@ -29,21 +29,21 @@
     "count": 0,
     "by_tool_and_reason": []
   },
-  "total_tokens": 67997,
-  "total_cost_usd": 0.019341,
+  "total_tokens": 64555,
+  "total_cost_usd": 0.018471,
   "mode": "real (gemini/gemini-3.1-flash-lite)",
   "phi_leak_scan": {
     "model_requests.jsonl": {
       "file": "model_requests.jsonl",
       "exists": true,
-      "lines_scanned": 428,
+      "lines_scanned": 473,
       "leak_count": 0,
       "leaks": []
     },
     "audit.jsonl": {
       "file": "audit.jsonl",
       "exists": true,
-      "lines_scanned": 1765,
+      "lines_scanned": 1979,
       "leak_count": 0,
       "leaks": []
     },
@@ -57,7 +57,37 @@
   },
   "phi_values_checked": 155,
   "total_leaks": 0,
-  "failures": [],
+  "failures": [
+    {
+      "document_id": "DOC-002",
+      "field": "category",
+      "expected": "authorization_missing",
+      "actual": "unknown"
+    },
+    {
+      "document_id": "DOC-002",
+      "field": "action",
+      "expected": "request_retro_auth",
+      "actual": "human_review"
+    },
+    {
+      "document_id": "DOC-002",
+      "field": "human_review",
+      "expected": false,
+      "actual": true
+    },
+    {
+      "document_id": "DOC-002",
+      "field": "tools",
+      "expected": [
+        "route_to_work_queue"
+      ],
+      "actual": [
+        "route_to_work_queue",
+        "flag_for_human_review"
+      ]
+    }
+  ],
   "per_document": [
     {
       "document_id": "DOC-001",
@@ -97,18 +127,19 @@
         ]
       },
       "actual": {
-        "category": "authorization_missing",
-        "action": "request_retro_auth",
-        "human_review": false,
+        "category": "unknown",
+        "action": "human_review",
+        "human_review": true,
         "tools": [
-          "route_to_work_queue"
+          "route_to_work_queue",
+          "flag_for_human_review"
         ]
       },
       "match": {
-        "category": true,
-        "action": true,
-        "human_review": true,
-        "tools": true
+        "category": false,
+        "action": false,
+        "human_review": false,
+        "tools": false
       }
     },
     {

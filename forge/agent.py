@@ -60,7 +60,8 @@ def _new_record() -> dict:
         "denied": [],       # refused or failed calls: {"name", "reason"}
         "model_summary": None,
         "steps": 0,         # number of model calls
-        "stopped_because": None,
+        "stopped_because": None,  # why the run stopped early (code flagged it)
+        "review_reason": None,    # why code flagged it after the model finished
         "error": None,
     }
 
@@ -71,19 +72,63 @@ def _execute(ctx, record, name, args) -> dict:
     if result.get("status") == "ok":
         record["executed"].append({"name": name, "args": args if isinstance(args, dict) else {}})
     else:
-        record["denied"].append({"name": name, "reason": result.get("reason")})
+        # status is "denied" (policy said no) or "error" (the tool failed)
+        record["denied"].append({"name": name, "reason": result.get("reason"), "status": result.get("status")})
     return result
 
 
-def _force_flag(ctx, record, reason):
+def _force_flag(ctx, record, reason, category="unknown", suggested_action="human_review", sop_id="SOP-199"):
     """Code (not the model) hands the letter to a human. Used whenever we stop early."""
     record["stopped_because"] = reason
+    _flag(ctx, record, reason, category, suggested_action, sop_id)
+
+
+def _flag(ctx, record, reason, category, suggested_action, sop_id):
     _execute(ctx, record, "flag_for_human_review", {
         "reason": reason,
-        "category": "unknown",
-        "suggested_action": "human_review",
-        "sop_id": "SOP-199",
+        "category": category,
+        "suggested_action": suggested_action,
+        "sop_id": sop_id,
     })
+
+
+def _review_after_model(ctx, record):
+    """Fail closed AFTER the model has finished.
+
+    A human must review the letter if:
+      a) any tool call was denied by policy (the model tried something it
+         shouldn't, e.g. an appeal over the limit or submit_to_payer), or
+      b) it is a medical-necessity letter but code could not read the billed
+         amount (so the $5,000 appeal rule could not be checked).
+    Nothing happens if a flag_for_human_review call already ran.
+    """
+    if any(c["name"] == "flag_for_human_review" for c in record["executed"]):
+        return
+
+    reasons = []
+    denied = [d["name"] for d in record["denied"] if d.get("status") == "denied"]
+    if denied:
+        reasons.append("tool call denied by policy: " + ", ".join(denied))
+
+    categories = {c["args"].get("category") for c in record["executed"]}
+    if record["model_summary"]:
+        categories.add(record["model_summary"].get("category"))
+    if "medical_necessity" in categories and ctx.billed_amount is None:
+        reasons.append("medical necessity with no readable billed amount")
+
+    if not reasons:
+        return
+
+    reason = "; ".join(reasons)
+    record["review_reason"] = reason
+    # Keep what is already known (category, action, SOP) from the last routing call.
+    last_route = next((c["args"] for c in reversed(record["executed"])
+                       if c["name"] == "route_to_work_queue"), {})
+    audit.log(ctx.correlation_id, "forced_review", reason=reason)
+    _flag(ctx, record, reason,
+          category=last_route.get("category", "unknown"),
+          suggested_action=last_route.get("action", "human_review"),
+          sop_id=last_route.get("sop_id", "SOP-199"))
 
 
 def _parse_summary(content):
@@ -178,6 +223,7 @@ def _build_result(ctx, record, gateway, tokenize_status) -> dict:
         "model_summary": record["model_summary"],
         "tokenize_status": tokenize_status,
         "stopped_because": record["stopped_because"],
+        "review_reason": record["review_reason"],
         "error": record["error"],
         "steps": record["steps"],
         "tokens": gateway.tokens_used if gateway else 0,
@@ -238,6 +284,9 @@ def run_document(path, agent_name: str = "denial_triage") -> dict:
     routed = any(c["name"] in ("route_to_work_queue", "flag_for_human_review") for c in record["executed"])
     if not routed and record["stopped_because"] is None:
         _force_flag(ctx, record, "model finished without routing the letter")
+
+    # A denial, or medical necessity without a readable amount -> a human must look.
+    _review_after_model(ctx, record)
 
     result = _build_result(ctx, record, gateway, tokenize_status)
     _save(result)
