@@ -230,10 +230,11 @@ def _replace_everywhere(text, field_type, value, token):
     return re.sub(pattern, token, text, flags=flags)
 
 
-def _safety_scan(tokenized_text, name_found):
-    """Second, independent check on the OUTPUT text.
-    Returns a list of reasons it is unsafe (empty list = safe).
-    Reasons only describe the problem; they never include raw values."""
+def find_residual_phi(tokenized_text: str) -> list:
+    """Scan any text for things that still look like PHI.
+    Returns a list of reasons (empty list = nothing found).
+    Reasons only describe the problem; they never include raw values.
+    Used here as the second pass, and by the LLM gateway before every call."""
     reasons = []
 
     date_hits = len(DATE_RE.findall(tokenized_text))
@@ -253,6 +254,13 @@ def _safety_scan(tokenized_text, name_found):
         if value and not TOKEN_RE.fullmatch(value):
             reasons.append(f"labeled PHI line '{match.group(1)}:' still has a non-token value")
 
+    return reasons
+
+
+def _safety_scan(tokenized_text, name_found):
+    """Second, independent check on the tokenizer's OUTPUT text:
+    residual PHI patterns, plus "we never found a patient name"."""
+    reasons = find_residual_phi(tokenized_text)
     if not name_found:
         reasons.append("no patient name could be found")
 

@@ -184,4 +184,33 @@ commented code for a beginner.
    - flag_for_human_review releases only claim_number.
    - The value returned to the LLM never contains any labels.json PHI value.
 
-   
+   //////////////
+   Read config/agents.yaml, forge/catalogue.py, forge/tokenizer.py,
+forge/audit.py, forge/tools.py and forge/sop_search.py. Create
+forge/gateway.py and forge/mock_llm.py plus tests. Simple, commented code.
+//////////////////////////////////////////////////////////
+
+
+
+
+
+1. forge/gateway.py: the ONLY module allowed to call an LLM.
+   - class Gateway(agent: AgentSpec, correlation_id: str)
+   - call(messages: list[dict], tools: list[dict]) -> response with
+     .content and .tool_calls (list of {id, name, arguments: dict}),
+     in a provider-neutral shape.
+   - Mode from .env via python-dotenv: LLM_MODE=mock or real.
+     real: litellm.completion(model=LLM_MODEL, api_key=LLM_API_KEY,
+     messages=..., tools=..., tool_choice="auto").
+   - BEFORE every call:
+     a) PHI guard (defence in depth): run the tokenizer's residual/second-pass
+        scanner over every message's text. If it finds anything that looks
+        like PHI, raise PHIBlocked and audit-log it. The call is NOT made.
+     b) Budget check: if tokens used so far >= agent.max_tokens_per_run or
+        cost so far >= agent.max_cost_usd_per_run, raise BudgetExceeded.
+   - AFTER every call:
+     - Add prompt + completion tokens to the running total. Cost via
+       litellm.completion_cost(response); if that fails or in mock mode use
+       0.0 and record cost_source ("litellm", "unknown_model" or "mock").
+     - Audit-log step "model_call" with model, prompt_tokens,
+       completion_tokens, cost_usd, total_tokens_so_far,
