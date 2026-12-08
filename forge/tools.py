@@ -175,6 +175,66 @@ TOOLS = {
 
 
 # --------------------------------------------------------------------------
+# Tool descriptions for the model (JSON schema, OpenAI/LiteLLM format)
+# --------------------------------------------------------------------------
+
+CATEGORIES = [
+    "missing_or_invalid_info", "authorization_missing", "timely_filing",
+    "medical_necessity", "duplicate_claim", "coverage_terminated", "unreadable",
+]
+ACTIONS = [
+    "correct_and_resubmit", "request_retro_auth", "timely_filing_review",
+    "appeal_with_records", "close_no_action", "verify_eligibility", "human_review",
+]
+
+
+def _schema(name, description, properties):
+    """Build one tool description. Every listed property is required."""
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {
+                "type": "object",
+                "properties": properties,
+                "required": list(properties),
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
+TEXT = {"type": "string"}
+TOOL_SCHEMAS = {
+    "search_sop": _schema(
+        "search_sop", "Search the approved SOP library. Call this first.",
+        {"query": {"type": "string", "description": "The denial reason and CARC code, e.g. 'not medically necessary CARC 50'."}},
+    ),
+    "route_to_work_queue": _schema(
+        "route_to_work_queue", "Send the claim to the work queue for the SOP's action.",
+        {"category": {"type": "string", "enum": CATEGORIES}, "action": {"type": "string", "enum": ACTIONS},
+         "sop_id": TEXT, "reason": TEXT},
+    ),
+    "draft_appeal": _schema(
+        "draft_appeal", "Draft an appeal letter. Write it using the tokens, e.g. [PATIENT_NAME_1].",
+        {"category": {"type": "string", "enum": CATEGORIES}, "sop_id": TEXT, "appeal_text": TEXT,
+         "records_to_attach": {"type": "array", "items": TEXT}},
+    ),
+    "flag_for_human_review": _schema(
+        "flag_for_human_review", "Hand the letter to a human reviewer.",
+        {"reason": TEXT, "category": {"type": "string", "enum": CATEGORIES},
+         "suggested_action": {"type": "string", "enum": ACTIONS}, "sop_id": TEXT},
+    ),
+}
+
+
+def schemas_for(allowed_tools) -> list:
+    """Tool descriptions for ONLY the tools this agent may use."""
+    return [TOOL_SCHEMAS[name] for name in allowed_tools if name in TOOL_SCHEMAS]
+
+
+# --------------------------------------------------------------------------
 # The single entry point
 # --------------------------------------------------------------------------
 

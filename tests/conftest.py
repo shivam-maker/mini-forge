@@ -8,13 +8,21 @@ import json
 
 import pytest
 
-from forge import audit, gateway, tokenizer, tools
+from forge import agent, audit, gateway, tokenizer, tools
 
 
 @pytest.fixture(autouse=True)
 def mock_llm_mode(monkeypatch):
-    """Tests always use the fake model, whatever .env says."""
+    """Tests always use the fake model (not red-team), whatever .env says."""
     monkeypatch.setenv("LLM_MODE", "mock")
+    monkeypatch.setenv("MOCK_ADVERSARIAL", "0")
+
+
+@pytest.fixture(autouse=True)
+def results_path(tmp_path, monkeypatch):
+    path = tmp_path / "logs" / "results.jsonl"
+    monkeypatch.setattr(agent, "RESULTS_PATH", path)
+    return path
 
 
 @pytest.fixture(autouse=True)
