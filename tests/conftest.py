@@ -1,15 +1,31 @@
-"""Shared pytest fixtures."""
+"""Shared pytest fixtures.
+
+Every test gets its own temporary audit log, vault and outbox, so tests
+never touch the real logs/audit.jsonl, vault.db or outbox/.
+"""
 
 import json
 
 import pytest
 
-from forge import audit
+from forge import audit, tokenizer, tools
+
+
+@pytest.fixture(autouse=True)
+def temp_vault(tmp_path, monkeypatch):
+    monkeypatch.setattr(tokenizer, "VAULT_PATH", tmp_path / "vault.db")
+
+
+@pytest.fixture(autouse=True)
+def outbox_dir(tmp_path, monkeypatch):
+    path = tmp_path / "outbox"
+    monkeypatch.setattr(tools, "OUTBOX_DIR", path)
+    return path
 
 
 @pytest.fixture(autouse=True)
 def audit_log(tmp_path, monkeypatch):
-    """Send audit entries to a temp file so tests never touch logs/audit.jsonl.
+    """Send audit entries to a temp file.
 
     Returns a function that reads back all entries written so far."""
     path = tmp_path / "logs" / "audit.jsonl"

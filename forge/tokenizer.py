@@ -150,6 +150,31 @@ def resolve(correlation_id: str, token: str):
     return row[0] if row else None
 
 
+def lookup(correlation_id: str, token: str):
+    """Return (field_type, value) for a token, or None if it is not in the vault.
+    Used by scoped de-tokenization, which needs to know the field type."""
+    conn = _connect()
+    row = conn.execute(
+        "SELECT field_type, value FROM vault WHERE correlation_id = ? AND token = ?",
+        (correlation_id, token),
+    ).fetchone()
+    conn.close()
+    return tuple(row) if row else None
+
+
+def first_token(correlation_id: str, field_type: str):
+    """Return the token (not the value!) for a field, e.g. "[CLAIM_NUMBER_1]",
+    or None if this letter has no such field."""
+    conn = _connect()
+    row = conn.execute(
+        "SELECT token FROM vault WHERE correlation_id = ? AND field_type = ? "
+        "ORDER BY length(token), token LIMIT 1",  # so _2 sorts before _10
+        (correlation_id, field_type),
+    ).fetchone()
+    conn.close()
+    return row[0] if row else None
+
+
 def delete_correlation(correlation_id: str) -> int:
     """Erase every vault entry for a correlation id (e.g. consent revoked).
     Returns how many rows were deleted."""

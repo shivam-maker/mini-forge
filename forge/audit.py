@@ -18,7 +18,10 @@ from pathlib import Path
 LOG_PATH = Path(__file__).resolve().parent.parent / "logs" / "audit.jsonl"
 
 # The only step names we accept, so typos don't create junk entries.
-STEPS = {"tokenize", "model_call", "policy_decision", "tool_call", "output", "catalogue", "error"}
+STEPS = {
+    "tokenize", "model_call", "policy_decision", "tool_call", "output", "catalogue", "error",
+    "sop_index_skipped",  # an SOP file was not indexed (e.g. status: draft)
+}
 
 
 def log(correlation_id: str, step: str, **details) -> dict:

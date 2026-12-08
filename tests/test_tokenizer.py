@@ -18,10 +18,7 @@ LABELS = json.loads((ROOT / "labels.json").read_text(encoding="utf-8"))["labels"
 PHI_BY_DOC = {label["document_id"]: label["phi"] for label in LABELS}
 
 
-@pytest.fixture(autouse=True)
-def temp_vault(tmp_path, monkeypatch):
-    """Point the vault at a throwaway file so tests never touch the real vault.db."""
-    monkeypatch.setattr(tokenizer, "VAULT_PATH", tmp_path / "vault.db")
+# The temporary vault fixture lives in tests/conftest.py.
 
 
 def read_doc(doc_id):

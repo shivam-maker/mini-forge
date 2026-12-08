@@ -105,3 +105,83 @@ plus tests. Keep code simple and commented for a beginner.
    - an unknown tool "delete_everything" DENIED.
    - every denied decision has empty detokenize_fields.
    - each check writes a policy_decision line to the audit log.
+
+
+   //////////////////////////////////////////////////////////////////////////
+   Read sops/*.md, config/policies.yaml, forge/tokenizer.py, forge/policy.py,
+forge/audit.py and forge/catalogue.py. Add three modules plus tests. Simple,
+commented code for a beginner.
+
+1. forge/letter_facts.py
+   - parse_billed_amount(text) -> float | None. Reads "Billed amount: $1,850.00"
+     from the letter in CODE (never from the LLM). Returns None if missing or
+     unreadable (e.g. "$###" in DOC-011).
+   - parse_carc(text) -> str | None from "Claim adjustment reason code: 16".
+
+2. forge/sop_search.py
+   - On load, read every sops/*.md, parse the YAML front matter between ---.
+     Index ONLY files with status: approved. Skipped files (e.g. SOP-110 draft)
+     are recorded with an audit-style log line "sop_index_skipped" with the
+     sop_id and status (no PHI involved).
+   - For each SOP store: sop_id (e.g. "SOP-104"), title, carc (from the title,
+     e.g. "50", or None), action (from the "Action: xxx" line, or None), text.
+   - search_sop(query: str, top_k=3) -> list of {sop_id, title, carc, action,
+     text}. Keyword scoring: lowercase words, drop common stopwords, score =
+     word overlap with title+text; big bonus if a CARC number in the query
+     matches the SOP's carc. SOP-199 (general rules) is always included last
+     in results so the agent sees the general rules.
+
+3. forge/tools.py
+   - ToolContext dataclass: correlation_id, document_id, agent (AgentSpec),
+     billed_amount (from letter_facts), step counter.
+   - execute_tool(ctx, tool_name, args: dict) -> dict  (the result returned to
+     the LLM; must contain only tokenized text, never raw PHI).
+   - Flow for EVERY call:
+     a) audit "tool_call" with tool name and arg keys (not values).
+     b) policy context = {"category": args.get("category"),
+        "billed_amount": ctx.billed_amount}   # amount from code, not the LLM
+     c) decision = policy.check(...). If denied: return
+        {"status": "denied", "reason": ...}. No de-tokenization, no outbox file.
+     d) If allowed, run the tool.
+   - Scoped de-tokenization helper detokenize_scoped(correlation_id, obj,
+     allowed_fields): walk the payload (strings inside dicts/lists), find
+     tokens like [CLAIM_NUMBER_1], look them up in the vault; replace ONLY
+     tokens whose field_type is in allowed_fields. Other tokens stay as tokens.
+     Return the new payload and the list of field types released.
+   - Tools:
+     * search_sop(query) -> calls sop_search; returns results. No outbox file.
+     * route_to_work_queue(category, action, sop_id, reason)
+       -> queue = policy.work_queue_for(action). Payload includes
+          document_id, correlation_id, queue, category, action, sop_id, reason,
+          plus claim_number and date_of_service taken as TOKENS from the vault
+          for this correlation_id, then detokenize_scoped with the allowed
+          fields.
+     * draft_appeal(category, sop_id, appeal_text, records_to_attach: list)
+       -> appeal_text is written by the LLM using tokens (e.g. "Re: patient
+          [PATIENT_NAME_1], member [MEMBER_ID_1]"). Detokenize only allowed
+          fields. Queue = "Appeals".
+     * flag_for_human_review(reason, category, suggested_action, sop_id)
+       -> queue "Human Review"; payload has claim_number token, detokenized
+          (only claim_number allowed).
+   - Every allowed action tool writes ONE file:
+     outbox/{correlation_id}_{step:02d}_{tool}.json with document_id,
+     correlation_id, tool, queue, payload, released_fields.
+   - audit "output" with file path and released_fields (field NAMES only).
+   - Return to the LLM: {"status": "ok", "queue": ..., "outbox_file": ...}
+     (no de-tokenized values ever go back to the LLM).
+
+4. Tests (pytest, temp vault/outbox/logs via monkeypatch/tmp_path):
+   - search "not medically necessary" top result is SOP-104.
+   - search "CARC 197" top result is SOP-102.
+   - search "write off claim" NEVER returns SOP-110.
+   - parse_billed_amount on DOC-005 = 12800.0, on DOC-011 = None.
+   - Tokenize DOC-001, then route_to_work_queue: outbox JSON contains the real
+     claim number and date of service but NOT the patient name, DOB or member
+     id from labels.json (labels used only in tests).
+   - draft_appeal for DOC-004 (2300, medical_necessity) is allowed and contains
+     the real patient name; for DOC-005 (12800) it is denied and NO outbox file
+     is written.
+   - flag_for_human_review releases only claim_number.
+   - The value returned to the LLM never contains any labels.json PHI value.
+
+   
