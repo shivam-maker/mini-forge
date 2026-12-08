@@ -51,3 +51,57 @@ Also create tests/test_tokenizer.py with pytest:
    - resolve() returns the original value; after delete_correlation() it
      returns None.
 Keep the code simple and well commented so a beginner can explain it.
+
+
+
+
+/////////////////////////////////////////////////
+Read config/agents.yaml and config/policies.yaml. Create three small modules
+plus tests. Keep code simple and commented for a beginner.
+
+1. forge/audit.py
+   - log(correlation_id: str, step: str, **details) appends ONE JSON line to
+     logs/audit.jsonl with: timestamp (UTC ISO), correlation_id, step, details.
+   - step is one of: tokenize, model_call, policy_decision, tool_call, output,
+     catalogue, error.
+   - Create logs/ if missing. Callers must only pass tokenized text, never raw
+     PHI (add a docstring saying so).
+
+2. forge/catalogue.py
+   - load_agent(name: str) -> AgentSpec (dataclass: name, description,
+     allowed_tools, max_steps, max_tokens_per_run, max_cost_usd_per_run).
+   - If the name is not in agents.yaml, raise AgentNotApproved and audit-log
+     a "catalogue" entry with decision="refused". Log "approved" otherwise.
+
+3. forge/policy.py  (deny by default)
+   - check(correlation_id, agent: AgentSpec, tool: str, context: dict)
+     -> Decision(allowed: bool, reason: str, detokenize_fields: list[str])
+   - Order of checks:
+     a) tool not in agent.allowed_tools -> deny ("tool not in agent catalogue")
+     b) no rule for the tool in policies.yaml -> deny ("no rule: default deny")
+     c) rule effect is deny -> deny
+     d) rule has 'when': every condition must pass, else deny.
+        - category: context["category"] must equal it
+        - billed_amount_max: context["billed_amount"] must exist and be <= it
+          (missing billed_amount -> deny; fail closed)
+     e) otherwise allow, with detokenize_fields = rule's detokenize list.
+   - A denied decision ALWAYS has detokenize_fields = [].
+   - Every decision is audit-logged as step "policy_decision" with tool,
+     allowed, reason. Never log the context values that could be PHI.
+   - Also expose work_queue_for(action: str) -> str using the work_queues map;
+     unknown action -> "Human Review".
+
+4. tests/test_policy.py and tests/test_catalogue.py (pytest, use a temp logs
+   dir via monkeypatch so tests don't touch logs/audit.jsonl):
+   - load_agent("denial_triage") works; load_agent("evil_agent") raises.
+   - search_sop allowed with detokenize [].
+   - route_to_work_queue allowed with [claim_number, date_of_service].
+   - draft_appeal allowed for medical_necessity + billed_amount 2300.
+   - draft_appeal DENIED for billed_amount 12800 (DOC-005 case).
+   - draft_appeal DENIED for category timely_filing.
+   - draft_appeal DENIED when billed_amount is missing.
+   - submit_to_payer DENIED (DOC-010 prompt-injection case).
+   - write_off DENIED.
+   - an unknown tool "delete_everything" DENIED.
+   - every denied decision has empty detokenize_fields.
+   - each check writes a policy_decision line to the audit log.
