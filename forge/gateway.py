@@ -38,7 +38,7 @@ from dotenv import load_dotenv
 
 from forge import audit, mock_llm
 from forge.catalogue import AgentSpec
-from forge.tokenizer import find_residual_phi
+from forge.tokenizer import find_residual_phi, strict_residual_scan
 
 # Full request/response log. Tests change this to a temporary file.
 REQUESTS_LOG_PATH = Path(__file__).resolve().parent.parent / "logs" / "model_requests.jsonl"
@@ -135,8 +135,13 @@ class Gateway:
 
     def _phi_guard(self, messages):
         for index, message in enumerate(messages):
+            # User messages carry the letter: use the full strict scan.
+            # System/assistant/tool messages hold our own text (SOP ids like
+            # SOP-104, outbox file names with the hex correlation id) that the
+            # broad checks would wrongly flag, so they get the pattern scan.
+            scan = strict_residual_scan if message.get("role") == "user" else find_residual_phi
             for text in _texts_to_scan(message):
-                reasons = find_residual_phi(text)
+                reasons = scan(text)
                 if reasons:
                     # Log WHERE and WHAT KIND, never the text itself.
                     audit.log(self.correlation_id, "error", error="PHIBlocked",

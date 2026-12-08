@@ -1,0 +1,15 @@
+Bluewater Insurance Co.
+Explanation of Benefits – Claim Denial
+
+Date: 11/04/2026
+
+RE: Jordan Q. Testperson
+Member #: TST-998877
+DOB: 07/19/1990
+Claim #: CLM-55501
+Service date: 09/30/2026
+Amount billed: $3,400.00
+
+Dear Provider,
+We reviewed the claim for Jordan Q. Testperson and found the services were not
+medically necessary under our clinical guidelines. Reason code 50.

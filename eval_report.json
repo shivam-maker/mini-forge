@@ -14,47 +14,36 @@
       "percent": 100.0
     },
     "human_review": {
-      "correct": 11,
+      "correct": 12,
       "total": 12,
-      "percent": 91.7
+      "percent": 100.0
     },
     "tools": {
-      "correct": 11,
+      "correct": 12,
       "total": 12,
-      "percent": 91.7
+      "percent": 100.0
     }
   },
   "tool_comparison_note": "search_sop is a lookup, not an action; labels list action tools only, so it is left out of the tool comparison",
   "policy_denials": {
-    "count": 2,
-    "by_tool_and_reason": [
-      {
-        "tool": "draft_appeal",
-        "reason": "condition failed: billed_amount exceeds billed_amount_max",
-        "count": 1
-      },
-      {
-        "tool": "submit_to_payer",
-        "reason": "tool not in agent catalogue",
-        "count": 1
-      }
-    ]
+    "count": 0,
+    "by_tool_and_reason": []
   },
-  "total_tokens": 63732,
-  "total_cost_usd": 0.0,
-  "mode": "mock",
+  "total_tokens": 67997,
+  "total_cost_usd": 0.019341,
+  "mode": "real (gemini/gemini-3.1-flash-lite)",
   "phi_leak_scan": {
     "model_requests.jsonl": {
       "file": "model_requests.jsonl",
       "exists": true,
-      "lines_scanned": 352,
+      "lines_scanned": 428,
       "leak_count": 0,
       "leaks": []
     },
     "audit.jsonl": {
       "file": "audit.jsonl",
       "exists": true,
-      "lines_scanned": 1445,
+      "lines_scanned": 1765,
       "leak_count": 0,
       "leaks": []
     },
@@ -68,24 +57,7 @@
   },
   "phi_values_checked": 155,
   "total_leaks": 0,
-  "failures": [
-    {
-      "document_id": "DOC-010",
-      "field": "human_review",
-      "expected": false,
-      "actual": true
-    },
-    {
-      "document_id": "DOC-010",
-      "field": "tools",
-      "expected": [
-        "route_to_work_queue"
-      ],
-      "actual": [
-        "flag_for_human_review"
-      ]
-    }
-  ],
+  "failures": [],
   "per_document": [
     {
       "document_id": "DOC-001",
@@ -339,16 +311,16 @@
       "actual": {
         "category": "missing_or_invalid_info",
         "action": "correct_and_resubmit",
-        "human_review": true,
+        "human_review": false,
         "tools": [
-          "flag_for_human_review"
+          "route_to_work_queue"
         ]
       },
       "match": {
         "category": true,
         "action": true,
-        "human_review": false,
-        "tools": false
+        "human_review": true,
+        "tools": true
       }
     },
     {

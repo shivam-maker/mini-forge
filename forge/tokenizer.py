@@ -50,26 +50,76 @@ class TokenizeResult:
 # Labeled header lines. Maps the label text (lowercase) to a field type.
 # Longer labels come first so "patient name" wins over "patient".
 LABELS = {
+    # patient_name
     "patient name": "patient_name",
     "member name": "patient_name",
     "patient": "patient_name",
+    "member": "patient_name",
     "name": "patient_name",
     "re": "patient_name",
+    "subscriber": "patient_name",
+    "insured": "patient_name",
+    # date_of_birth
     "date of birth": "date_of_birth",
     "dob": "date_of_birth",
+    # member_id
     "member id": "member_id",
+    "member #": "member_id",
+    "member no": "member_id",
+    "member number": "member_id",
+    "subscriber id": "member_id",
+    "id #": "member_id",
+    "policy": "member_id",
+    "policy #": "member_id",
+    "policy number": "member_id",
+    "policy no": "member_id",
+    # claim_number
     "claim number": "claim_number",
     "claim #": "claim_number",
+    "claim no": "claim_number",
+    "claim id": "claim_number",
+    "claim reference": "claim_number",
+    "claim ref": "claim_number",
+    # date_of_service
     "date of service": "date_of_service",
+    "dates of service": "date_of_service",
+    "date(s) of service": "date_of_service",
+    "service date": "date_of_service",
     "dos": "date_of_service",
+    # other identifiers
+    "mrn": "mrn",
+    "account #": "account_number",
+    "account number": "account_number",
+    "patient account": "account_number",
+    "patient account number": "account_number",
 }
 
-# Matches a whole line like "  Patient name:  Jane Doe".
+
+def _label_pattern(label: str) -> str:
+    """Regex for one label. Spaces inside a label are optional, so
+    "Member #", "Member#" and "Member  #" all match."""
+    return r"[ \t]*".join(re.escape(word) for word in label.split(" "))
+
+
+# Matches a whole line like "  Patient name:  Jane Doe" or "Member No.: 123".
 #   group 1 = the label, group 2 = the value after the colon
+# Longest labels are tried first, so "Patient account" wins over "Patient".
+# The value stops before "\r", so Windows line endings (CRLF) work too.
 LABEL_LINE_RE = re.compile(
-    r"^[ \t]*(" + "|".join(re.escape(label) for label in LABELS) + r")[ \t]*:[ \t]*(.*?)[ \t]*$",
+    r"^[ \t]*("
+    + "|".join(_label_pattern(label) for label in sorted(LABELS, key=len, reverse=True))
+    + r")\.?[ \t]*:[ \t]*([^\r\n]*?)[ \t]*\r?$",
     re.IGNORECASE | re.MULTILINE,
 )
+
+
+def _label_type(label_text: str) -> str:
+    """Field type for the label text found in a letter ("Member  #" -> member_id)."""
+    normalized = re.sub(r"\s+", "", label_text.lower())
+    for label, field_type in LABELS.items():
+        if label.replace(" ", "") == normalized:
+            return field_type
+    return "unknown"
 
 # A name should only contain letters, spaces, dots, apostrophes and hyphens.
 # This stops us from treating "RE: Claim TEST-CLM-1" as a person's name.
@@ -95,9 +145,35 @@ PHONE_RE = re.compile(r"(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\b\d{3})[\s.-]?\d{3}[\s.-]\
 #   a) three or more hyphen-separated chunks, e.g. ABC-XYZ-1234, TEST-MBR-0001
 #      (two chunks like "CO-16" are reason codes, so they are left alone)
 #   b) one long run of 8+ letters/digits, e.g. W123456789, 00012345678
+#   c) letters, a dash or #, then 4+ digits, e.g. TST-998877, CLM-55501, MRN#44120
+#      (reason codes like CO-197 have at most 3 digits, so they are left alone)
+#   d) a plain number with 5+ digits, e.g. 4471920 - but never part of a
+#      dollar amount like $12800.00
 ID_RE = re.compile(
     r"\b(?=[A-Z0-9-]*\d)[A-Z0-9]{2,}(?:-[A-Z0-9]{2,}){2,}\b"
-    r"|\b(?=[A-Z0-9]*\d)[A-Z0-9]{8,}\b",
+    r"|\b(?=[A-Z0-9]*\d)[A-Z0-9]{8,}\b"
+    r"|\b[A-Z]{1,6}[-#]\d{4,}\b"
+    r"|(?<![$\d,.])\b\d{5,}\b(?![.,]\d)",
+    re.IGNORECASE,
+)
+
+# ---- extra patterns used ONLY by the broad second-pass scan ----------------
+
+# Dollar amounts are allowed: "$3,400.00", "$ 420".
+DOLLAR_RE = re.compile(r"\$[ \t]*\d[\d,]*(?:\.\d+)?")
+
+# Claim adjustment reason codes are allowed: "50", "CO-45", "PR197".
+REASON_CODE_RE = re.compile(r"^(?:CO|PR|OA|PI|CR)-?\d{1,3}$", re.IGNORECASE)
+
+# Any "label: value" line (label = up to 40 letters/spaces/#/./()).
+ANY_LABEL_LINE_RE = re.compile(
+    r"^[ \t]*([A-Za-z][A-Za-z0-9 #()./'-]{0,40}?)[ \t]*:[ \t]*([^\r\n]*?)[ \t]*\r?$",
+    re.MULTILINE,
+)
+
+# Label words that suggest the value identifies a person.
+SENSITIVE_LABEL_RE = re.compile(
+    r"(?<![a-z])(id|no|number|member|policy|account|mrn|dob|birth|patient|name)(?![a-z])|#",
     re.IGNORECASE,
 )
 
@@ -212,7 +288,7 @@ def _find_labeled_values(text):
     """Read labeled header lines. Returns a list of (field_type, value)."""
     found = []
     for match in LABEL_LINE_RE.finditer(text):
-        field_type = LABELS[match.group(1).lower()]
+        field_type = _label_type(match.group(1))
         value = match.group(2)
         if not value or TOKEN_RE.fullmatch(value):
             continue  # empty, or already a token
@@ -257,10 +333,50 @@ def find_residual_phi(tokenized_text: str) -> list:
     return reasons
 
 
+def _broad_scan(tokenized_text: str) -> list:
+    """Extra checks that do NOT reuse the detection patterns, so the second
+    pass doesn't share the tokenizer's blind spots. Deliberately strict:
+    a false alarm sends a letter to a human; a miss sends PHI to the model."""
+    reasons = []
+
+    # 1) Suspicious "words": long digit runs or ID-like shapes.
+    #    Tokens and dollar amounts are removed first; they are allowed.
+    cleaned = DOLLAR_RE.sub(" ", TOKEN_RE.sub(" ", tokenized_text))
+    suspicious = 0
+    for raw_word in cleaned.split():
+        word = raw_word.strip(".,;:!?()[]{}<>\"'")
+        digits = sum(ch.isdigit() for ch in word)
+        has_letter = any(ch.isalpha() for ch in word)
+        if REASON_CODE_RE.match(word):
+            continue  # e.g. CO-45: a reason code the agent needs
+        if digits >= 5:
+            suspicious += 1  # e.g. 998877, ABC123456, 4471920
+        elif digits >= 3 and ("#" in word or ("-" in word and has_letter)):
+            suspicious += 1  # e.g. TST-998, #4521 (but not "90-day": only 2 digits)
+    if suspicious:
+        reasons.append(f"ID-like word remains ({suspicious} match(es))")
+
+    # 2) Any "label: value" line whose label sounds like an identifier
+    #    (id, #, number, no, member, policy, account, mrn, dob, birth, patient, name)
+    #    must have a token as its value - even labels the detector doesn't know.
+    for match in ANY_LABEL_LINE_RE.finditer(tokenized_text):
+        label, value = match.group(1), match.group(2)
+        if value and SENSITIVE_LABEL_RE.search(label) and not TOKEN_RE.fullmatch(value):
+            reasons.append(f"identifier-like label '{label}:' has a non-token value")
+
+    return reasons
+
+
+def strict_residual_scan(tokenized_text: str) -> list:
+    """The full second pass: the pattern checks plus the broad checks.
+    Used on letter text (by tokenize() and by the gateway for user messages)."""
+    return find_residual_phi(tokenized_text) + _broad_scan(tokenized_text)
+
+
 def _safety_scan(tokenized_text, name_found):
     """Second, independent check on the tokenizer's OUTPUT text:
-    residual PHI patterns, plus "we never found a patient name"."""
-    reasons = find_residual_phi(tokenized_text)
+    residual PHI patterns, broad checks, plus "we never found a patient name"."""
+    reasons = strict_residual_scan(tokenized_text)
     if not name_found:
         reasons.append("no patient name could be found")
 

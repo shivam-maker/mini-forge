@@ -1,0 +1,9 @@
+Harborview Health Plan
+Claims Department
+
+We are writing about claim CLM-77120 for our member Riley Sample (member number HB-4471920),
+born March 3, 1985. The services provided on 10/02/2026 were denied because prior
+authorization was not obtained. Reason code 197. The billed amount was $1,250.00.
+For questions about this notice, call 555-201-7788 or quote reference 88123045.
+
+This is a fictional document created for testing.
