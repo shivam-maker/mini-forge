@@ -21,6 +21,7 @@ LOG_PATH = Path(__file__).resolve().parent.parent / "logs" / "audit.jsonl"
 STEPS = {
     "tokenize", "model_call", "policy_decision", "tool_call", "output", "catalogue", "error",
     "sop_index_skipped",  # an SOP file was not indexed (e.g. status: draft)
+    "model_retry",        # a transient LLM error; the gateway is retrying
 }
 
 

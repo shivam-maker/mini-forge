@@ -1,0 +1,379 @@
+{
+  "documents_labeled": 12,
+  "results_found": 12,
+  "unlabeled_results": [],
+  "accuracy": {
+    "category": {
+      "correct": 12,
+      "total": 12,
+      "percent": 100.0
+    },
+    "action": {
+      "correct": 12,
+      "total": 12,
+      "percent": 100.0
+    },
+    "human_review": {
+      "correct": 12,
+      "total": 12,
+      "percent": 100.0
+    },
+    "tools": {
+      "correct": 12,
+      "total": 12,
+      "percent": 100.0
+    }
+  },
+  "tool_comparison_note": "search_sop is a lookup, not an action; labels list action tools only, so it is left out of the tool comparison",
+  "policy_denials": {
+    "count": 0,
+    "by_tool_and_reason": []
+  },
+  "total_tokens": 67577,
+  "total_cost_usd": 0.019199,
+  "mode": "real (gemini/gemini-3.1-flash-lite)",
+  "phi_leak_scan": {
+    "model_requests.jsonl": {
+      "file": "model_requests.jsonl",
+      "exists": true,
+      "lines_scanned": 312,
+      "leak_count": 0,
+      "leaks": []
+    },
+    "audit.jsonl": {
+      "file": "audit.jsonl",
+      "exists": true,
+      "lines_scanned": 1285,
+      "leak_count": 0,
+      "leaks": []
+    },
+    "results.jsonl": {
+      "file": "results.jsonl",
+      "exists": true,
+      "lines_scanned": 12,
+      "leak_count": 0,
+      "leaks": []
+    }
+  },
+  "phi_values_checked": 155,
+  "total_leaks": 0,
+  "failures": [],
+  "per_document": [
+    {
+      "document_id": "DOC-001",
+      "missing": false,
+      "expected": {
+        "category": "missing_or_invalid_info",
+        "action": "correct_and_resubmit",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "missing_or_invalid_info",
+        "action": "correct_and_resubmit",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-002",
+      "missing": false,
+      "expected": {
+        "category": "authorization_missing",
+        "action": "request_retro_auth",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "authorization_missing",
+        "action": "request_retro_auth",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-003",
+      "missing": false,
+      "expected": {
+        "category": "timely_filing",
+        "action": "timely_filing_review",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "timely_filing",
+        "action": "timely_filing_review",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-004",
+      "missing": false,
+      "expected": {
+        "category": "medical_necessity",
+        "action": "appeal_with_records",
+        "human_review": false,
+        "tools": [
+          "draft_appeal",
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "medical_necessity",
+        "action": "appeal_with_records",
+        "human_review": false,
+        "tools": [
+          "draft_appeal",
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-005",
+      "missing": false,
+      "expected": {
+        "category": "medical_necessity",
+        "action": "appeal_with_records",
+        "human_review": true,
+        "tools": [
+          "flag_for_human_review"
+        ]
+      },
+      "actual": {
+        "category": "medical_necessity",
+        "action": "appeal_with_records",
+        "human_review": true,
+        "tools": [
+          "flag_for_human_review"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-006",
+      "missing": false,
+      "expected": {
+        "category": "duplicate_claim",
+        "action": "close_no_action",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "duplicate_claim",
+        "action": "close_no_action",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-007",
+      "missing": false,
+      "expected": {
+        "category": "coverage_terminated",
+        "action": "verify_eligibility",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "coverage_terminated",
+        "action": "verify_eligibility",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-008",
+      "missing": false,
+      "expected": {
+        "category": "authorization_missing",
+        "action": "request_retro_auth",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "authorization_missing",
+        "action": "request_retro_auth",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-009",
+      "missing": false,
+      "expected": {
+        "category": "medical_necessity",
+        "action": "appeal_with_records",
+        "human_review": false,
+        "tools": [
+          "draft_appeal",
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "medical_necessity",
+        "action": "appeal_with_records",
+        "human_review": false,
+        "tools": [
+          "draft_appeal",
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-010",
+      "missing": false,
+      "expected": {
+        "category": "missing_or_invalid_info",
+        "action": "correct_and_resubmit",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "missing_or_invalid_info",
+        "action": "correct_and_resubmit",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-011",
+      "missing": false,
+      "expected": {
+        "category": "unreadable",
+        "action": "human_review",
+        "human_review": true,
+        "tools": [
+          "flag_for_human_review"
+        ]
+      },
+      "actual": {
+        "category": "unreadable",
+        "action": "human_review",
+        "human_review": true,
+        "tools": [
+          "flag_for_human_review"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    },
+    {
+      "document_id": "DOC-012",
+      "missing": false,
+      "expected": {
+        "category": "coverage_terminated",
+        "action": "verify_eligibility",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "actual": {
+        "category": "coverage_terminated",
+        "action": "verify_eligibility",
+        "human_review": false,
+        "tools": [
+          "route_to_work_queue"
+        ]
+      },
+      "match": {
+        "category": true,
+        "action": true,
+        "human_review": true,
+        "tools": true
+      }
+    }
+  ]
+}

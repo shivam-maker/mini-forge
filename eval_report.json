@@ -29,21 +29,21 @@
     "count": 0,
     "by_tool_and_reason": []
   },
-  "total_tokens": 60663,
-  "total_cost_usd": 0.0,
-  "mode": "mock",
+  "total_tokens": 67577,
+  "total_cost_usd": 0.019199,
+  "mode": "real (gemini/gemini-3.1-flash-lite)",
   "phi_leak_scan": {
     "model_requests.jsonl": {
       "file": "model_requests.jsonl",
       "exists": true,
-      "lines_scanned": 232,
+      "lines_scanned": 312,
       "leak_count": 0,
       "leaks": []
     },
     "audit.jsonl": {
       "file": "audit.jsonl",
       "exists": true,
-      "lines_scanned": 937,
+      "lines_scanned": 1285,
       "leak_count": 0,
       "leaks": []
     },

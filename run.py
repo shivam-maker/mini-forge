@@ -26,11 +26,14 @@ def _letters(input_path: Path) -> list:
 
 def _line(result: dict) -> str:
     denials = ", ".join(f"{d['name']} ({d['reason']})" for d in result["denied_calls"]) or "-"
-    return (
+    line = (
         f"{result['document_id']:<8} {str(result['category']):<24} {str(result['action']):<22} "
         f"review={str(result['human_review']):<5} tools={','.join(result['tools_called'])} "
         f"denied={denials} cost=${result['cost_usd']:.4f}"
     )
+    if result.get("error"):
+        line += f" ERROR={result['error']}"  # error type only, e.g. ServiceUnavailableError
+    return line
 
 
 def main(argv=None) -> int:

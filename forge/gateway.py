@@ -9,6 +9,12 @@ Keeping every model call in one place means every call gets the same checks:
        (The tokenizer should already have removed PHI; this is a second wall.)
     b) Budget: stop if this run has used up its token or dollar budget.
 
+  DURING the call (real mode)
+    - transient provider errors (rate limit, 503, timeout, connection, 500)
+      are retried after 2, 4, 8, 16 seconds; a) and b) run again each time
+    - any other error, or retries used up -> the error is raised and the
+      agent flags the letter for human review (fail closed)
+
   AFTER the call
     - add up tokens and cost
     - audit-log a "model_call" entry (numbers only)
@@ -23,6 +29,7 @@ Settings come from .env:
 
 import json
 import os
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +42,32 @@ from forge.tokenizer import find_residual_phi
 
 # Full request/response log. Tests change this to a temporary file.
 REQUESTS_LOG_PATH = Path(__file__).resolve().parent.parent / "logs" / "model_requests.jsonl"
+
+# Retries for TRANSIENT provider errors: wait 2, 4, 8, then 16 seconds (max 4 retries).
+RETRY_WAITS = [2, 4, 8, 16]
+REQUEST_TIMEOUT_SECONDS = 60
+_sleep = time.sleep  # tests replace this so they don't actually wait
+
+
+def _litellm():
+    """Import litellm only when a real call is made (it is slow to load)."""
+    import litellm
+    litellm.suppress_debug_info = True  # keep the console quiet
+    return litellm
+
+
+def _is_transient(exc: Exception) -> bool:
+    """Errors worth retrying: the provider is busy or the network hiccuped.
+    Anything else (bad request, wrong key, unknown model...) won't fix itself."""
+    litellm = _litellm()
+    transient = (
+        litellm.RateLimitError,
+        litellm.ServiceUnavailableError,
+        litellm.Timeout,
+        litellm.APIConnectionError,
+        litellm.InternalServerError,
+    )
+    return isinstance(exc, transient)
 
 
 class PHIBlocked(Exception):
@@ -129,9 +162,9 @@ class Gateway:
         return response, "mock"
 
     def _call_real(self, messages, tools):
-        import litellm  # imported only when needed: it is slow to load
+        litellm = _litellm()
 
-        request = {"model": self.model, "messages": messages}
+        request = {"model": self.model, "messages": messages, "timeout": REQUEST_TIMEOUT_SECONDS}
         if os.getenv("LLM_API_KEY"):
             request["api_key"] = os.getenv("LLM_API_KEY")  # Bedrock uses AWS credentials instead
         if tools:
@@ -167,13 +200,28 @@ class Gateway:
     def call(self, messages: list, tools: list | None = None) -> LLMResponse:
         """Send messages (+ tool schemas) to the model and return its response."""
         tools = tools or []
-        self._phi_guard(messages)  # a) may raise PHIBlocked
-        self._budget_check()       # b) may raise BudgetExceeded
-
-        if self.mode == "mock":
-            response, cost_source = self._call_mock(messages, tools)
-        else:
-            response, cost_source = self._call_real(messages, tools)
+        retries = 0
+        while True:
+            # Both checks run before EVERY attempt, including retries.
+            self._phi_guard(messages)  # a) may raise PHIBlocked
+            self._budget_check()       # b) may raise BudgetExceeded
+            try:
+                if self.mode == "mock":
+                    response, cost_source = self._call_mock(messages, tools)
+                else:
+                    response, cost_source = self._call_real(messages, tools)
+                break  # success
+            except Exception as exc:
+                # Not transient, mock mode, or out of retries: give up. The caller
+                # (agent.py) catches this and flags the letter for human review.
+                if self.mode != "real" or retries >= len(RETRY_WAITS) or not _is_transient(exc):
+                    raise
+                wait = RETRY_WAITS[retries]
+                retries += 1
+                # Error TYPE only: provider messages can echo the request.
+                audit.log(self.correlation_id, "model_retry", error=type(exc).__name__,
+                          retry=retries, wait_seconds=wait)
+                _sleep(wait)
 
         self.calls += 1
         self.tokens_used += response.prompt_tokens + response.completion_tokens
